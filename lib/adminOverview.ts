@@ -1,5 +1,6 @@
 import { getLocalized } from "@/lib/getLocalized";
 import type { DailyChallenge } from "@/lib/api";
+import type { ContactTopic } from "@/lib/contact-topics";
 import type { Locale } from "@/lib/i18n";
 import type { UpdateEntry } from "@/lib/updates";
 
@@ -23,7 +24,7 @@ export type ContactMessageLite = {
   id: string;
   name: string;
   status: "new" | "read" | "resolved";
-  topic: "bug" | "feature" | "account" | "feedback" | "other";
+  topic: ContactTopic;
 };
 
 export type ProfileLite = {

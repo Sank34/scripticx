@@ -54,10 +54,10 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { authenticatedMailRequest } from "@/lib/mail-client";
+import { contactTopics, websiteQuoteTopic, type ContactTopic } from "@/lib/contact-topics";
 import { supabase } from "@/lib/supabase";
 import { cn } from "@/lib/utils";
 
-type Topic = "bug" | "feature" | "account" | "feedback" | "other";
 type Status = "new" | "read" | "resolved";
 type ReplyMode = "html" | "plain";
 
@@ -66,7 +66,7 @@ type ContactMessage = {
   user_id: string | null;
   name: string;
   email: string;
-  topic: Topic;
+  topic: ContactTopic;
   description: string;
   status: Status;
   created_at: string;
@@ -81,6 +81,7 @@ type ReplyDraft = {
 };
 
 const contactMessagesQueryKey = ["contact_messages"] as const;
+const quoteCountQueryKey = [...contactMessagesQueryKey, websiteQuoteTopic, "count"] as const;
 const senderPattern = /^[a-z0-9](?:[a-z0-9._+-]{0,62}[a-z0-9])?$/i;
 
 async function fetchContactMessages(): Promise<ContactMessage[]> {
@@ -90,6 +91,15 @@ async function fetchContactMessages(): Promise<ContactMessage[]> {
     .order("created_at", { ascending: false });
   if (error) throw error;
   return (data || []) as ContactMessage[];
+}
+
+async function fetchQuoteCount() {
+  const { count, error } = await supabase
+    .from("contact_messages")
+    .select("id", { count: "exact", head: true })
+    .eq("topic", websiteQuoteTopic);
+  if (error) throw error;
+  return count;
 }
 
 function formatDate(value: string, locale: "ro" | "en") {
@@ -115,6 +125,7 @@ function AdminContactContent() {
         registered: "Conturi ScripticX",
         resolved: "Rezolvate",
         allTopics: "Toate subiectele",
+        websiteQuotes: "Cereri de ofertă pentru site-uri",
         clearFilters: "Resetează filtrele",
         loadingError: "Mesajele nu au putut fi încărcate.",
         retry: "Încearcă din nou",
@@ -152,6 +163,7 @@ function AdminContactContent() {
         registered: "ScripticX accounts",
         resolved: "Resolved",
         allTopics: "All topics",
+        websiteQuotes: "Website quote requests",
         clearFilters: "Clear filters",
         loadingError: "Contact messages could not be loaded.",
         retry: "Try again",
@@ -186,16 +198,17 @@ function AdminContactContent() {
     queryKey: contactMessagesQueryKey,
     queryFn: fetchContactMessages,
   });
+  const quoteCount = useQuery({ queryKey: quoteCountQueryKey, queryFn: fetchQuoteCount });
   const messages = messagesQuery.data || [];
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<Status | "all">("all");
-  const [topicFilter, setTopicFilter] = useState<Topic | "all">("all");
+  const [topicFilter, setTopicFilter] = useState<ContactTopic | "all">("all");
   const [viewing, setViewing] = useState<ContactMessage | null>(null);
   const [deleting, setDeleting] = useState<ContactMessage | null>(null);
   const [replyDraft, setReplyDraft] = useState<ReplyDraft | null>(null);
   const [sendingReply, setSendingReply] = useState(false);
 
-  const topicLabel = (topic: Topic) => t(`admin.contact.topics.${topic}`);
+  const topicLabel = (topic: ContactTopic) => t(`admin.contact.topics.${topic}`);
   const statusLabel = (status: Status) => t(`admin.contact.statuses.${status}`);
 
   const filtered = useMemo(() => {
@@ -266,6 +279,9 @@ function AdminContactContent() {
     queryClient.setQueryData<ContactMessage[]>(contactMessagesQueryKey, (current) =>
       current?.filter((item) => item.id !== deleting.id) || []
     );
+    if (deleting.topic === websiteQuoteTopic) {
+      void queryClient.invalidateQueries({ queryKey: quoteCountQueryKey });
+    }
     setDeleting(null);
     toast.success(t("admin.contact.toast.deleted"));
   }
@@ -339,9 +355,22 @@ function AdminContactContent() {
       </section>
 
       <section className="sx-surface overflow-hidden">
-        <div className="border-b px-5 py-4">
-          <h2 className="font-semibold">{copy.inbox}</h2>
-          <p className="mt-1 text-sm text-muted-foreground">{copy.inboxDescription}</p>
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b px-5 py-4">
+          <div>
+            <h2 className="font-semibold">{copy.inbox}</h2>
+            <p className="mt-1 text-sm text-muted-foreground">{copy.inboxDescription}</p>
+          </div>
+          <Button
+            variant="outline"
+            className="min-h-11"
+            aria-pressed={topicFilter === websiteQuoteTopic}
+            onClick={() => setTopicFilter(topicFilter === websiteQuoteTopic ? "all" : websiteQuoteTopic)}
+          >
+            {copy.websiteQuotes}
+            {typeof quoteCount.data === "number" && (
+              <span className="tabular-nums text-muted-foreground">{quoteCount.data}</span>
+            )}
+          </Button>
         </div>
         <div className="grid gap-3 border-b bg-muted/20 p-4 md:grid-cols-[minmax(240px,1fr)_180px_180px]">
           <label className="relative">
@@ -357,11 +386,11 @@ function AdminContactContent() {
               <SelectItem value="resolved">{t("admin.contact.statusFilter.resolved")}</SelectItem>
             </SelectContent>
           </Select>
-          <Select value={topicFilter} onValueChange={(value) => setTopicFilter(value as Topic | "all")}>
+          <Select value={topicFilter} onValueChange={(value) => setTopicFilter(value as ContactTopic | "all")}>
             <SelectTrigger className="w-full"><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectItem value="all">{copy.allTopics}</SelectItem>
-              {(["bug", "feature", "account", "feedback", "other"] as Topic[]).map((topic) => (
+              {contactTopics.map((topic) => (
                 <SelectItem key={topic} value={topic}>{topicLabel(topic)}</SelectItem>
               ))}
             </SelectContent>

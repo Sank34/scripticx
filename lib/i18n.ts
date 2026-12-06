@@ -2108,6 +2108,7 @@ export const translations = {
           account: "Account",
           feedback: "Feedback",
           other: "Other",
+          website_quote: "Website quote",
         },
         statuses: {
           new: "new",
@@ -4533,6 +4534,7 @@ export const translations = {
           account: "Cont",
           feedback: "Feedback",
           other: "Altele",
+          website_quote: "Ofertă pentru site",
         },
         statuses: {
           new: "nou",

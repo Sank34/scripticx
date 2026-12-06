@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { Suspense, useCallback, useEffect, useState } from "react";
 import { ArrowRight, CheckCircle2, FileText, HelpCircle, Send } from "lucide-react";
 
 import { PageHeader } from "@/components/common/PageHeader";
@@ -18,13 +19,14 @@ import {
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { useAuth } from "@/hooks/useAuth";
+import { supportTopics, websiteQuoteLabels, websiteQuoteTopic, type ContactTopic } from "@/lib/contact-topics";
 import { supabase } from "@/lib/supabase";
 
-type Topic = "bug" | "feature" | "account" | "feedback" | "other";
+type Topic = (typeof supportTopics)[number];
 
 type SupportHistoryRequest = {
   id: string;
-  topic: Topic;
+  topic: ContactTopic;
   description: string;
   status: "new" | "read" | "resolved";
   created_at: string;
@@ -43,7 +45,21 @@ const MAX_MESSAGE_LENGTH = 5_000;
 const MIN_MESSAGE_LENGTH = 10;
 
 export default function ContactPage() {
-  const { locale } = useLanguage();
+  return (
+    <Suspense>
+      <ContactForm />
+    </Suspense>
+  );
+}
+
+function ContactForm() {
+  const { locale: preferredLocale } = useLanguage();
+  const searchParams = useSearchParams();
+  const isQuoteRequest = searchParams.get("source") === "development";
+  const requestedLocale = searchParams.get("lang");
+  const locale = isQuoteRequest && (requestedLocale === "ro" || requestedLocale === "en")
+    ? requestedLocale
+    : preferredLocale;
   const { user, profile } = useAuth();
   const isLoggedIn = !!user;
 
@@ -66,7 +82,8 @@ export default function ContactPage() {
           account: "Problemă cu contul",
           feedback: "Feedback general",
           other: "Altceva",
-        } as Record<Topic, string>,
+          [websiteQuoteTopic]: websiteQuoteLabels.ro,
+        } satisfies Record<ContactTopic, string>,
         description: "Descriere",
         descriptionHint: "Nu include parole, token-uri sau alte date confidențiale.",
         descriptionPlaceholder: "Descrie ce s-a întâmplat, ce rezultat așteptai și pașii prin care problema poate fi reprodusă…",
@@ -118,7 +135,8 @@ export default function ContactPage() {
           account: "Account issue",
           feedback: "General feedback",
           other: "Something else",
-        } as Record<Topic, string>,
+          [websiteQuoteTopic]: websiteQuoteLabels.en,
+        } satisfies Record<ContactTopic, string>,
         description: "Description",
         descriptionHint: "Do not include passwords, access tokens, or other confidential data.",
         descriptionPlaceholder: "Describe what happened, what you expected, and the steps required to reproduce the issue…",
@@ -166,6 +184,19 @@ export default function ContactPage() {
   const [historyLoading, setHistoryLoading] = useState(false);
   const [historyError, setHistoryError] = useState(false);
   const userId = user?.id ?? null;
+  const quote = locale === "ro"
+    ? {
+        description: "Spune-ne ce face firma ta, ce vrei să includă site-ul și când ai vrea să îl lansezi.",
+        placeholder: "De exemplu, am nevoie de un site de prezentare cu un formular de contact.",
+        submit: "Trimite cererea de ofertă",
+        success: "Am primit cererea de ofertă",
+      }
+    : {
+        description: "Tell us what your business does, what the website needs to include and when you’d like to launch it.",
+        placeholder: "For example, I need a business website with a contact form.",
+        submit: "Send quote request",
+        success: "We received your quote request",
+      };
 
   const accountName = profile?.username
     || user?.user_metadata?.full_name
@@ -216,8 +247,9 @@ export default function ContactPage() {
 
     const finalName = isLoggedIn ? accountName : name.trim();
     const finalEmail = isLoggedIn ? (user?.email ?? "") : email.trim();
+    const finalTopic = isQuoteRequest ? websiteQuoteTopic : topic;
 
-    if (!finalName || !finalEmail || !topic || !description.trim()) {
+    if (!finalName || !finalEmail || !finalTopic || !description.trim()) {
       setError(copy.errorRequired);
       return;
     }
@@ -241,7 +273,7 @@ export default function ContactPage() {
           "Content-Type": "application/json",
           ...(session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : {}),
         },
-        body: JSON.stringify({ name: finalName, email: finalEmail, topic, description, locale }),
+        body: JSON.stringify({ name: finalName, email: finalEmail, topic: finalTopic, description, locale }),
       });
       const result = (await response.json()) as {
         confirmationQueued?: boolean;
@@ -278,8 +310,12 @@ export default function ContactPage() {
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
         <section className="sx-surface overflow-hidden" aria-labelledby="contact-form-title">
           <div className="border-b border-border px-5 py-5 sm:px-7">
-            <h2 id="contact-form-title" className="text-lg font-semibold text-foreground">{copy.formTitle}</h2>
-            <p className="mt-1 max-w-2xl text-sm leading-6 text-muted-foreground">{copy.formDescription}</p>
+            <h2 id="contact-form-title" className="text-lg font-semibold text-foreground">
+              {isQuoteRequest ? copy.topics[websiteQuoteTopic] : copy.formTitle}
+            </h2>
+            <p className="mt-1 max-w-2xl text-sm leading-6 text-muted-foreground">
+              {isQuoteRequest ? quote.description : copy.formDescription}
+            </p>
           </div>
 
           <div className="p-5 sm:p-7">
@@ -288,7 +324,9 @@ export default function ContactPage() {
                 <div className="grid size-10 place-items-center rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
                   <CheckCircle2 className="size-5" aria-hidden="true" />
                 </div>
-                <h2 className="mt-4 text-xl font-semibold text-foreground">{copy.successTitle}</h2>
+                <h2 className="mt-4 text-xl font-semibold text-foreground">
+                  {isQuoteRequest ? quote.success : copy.successTitle}
+                </h2>
                 <p className="mt-2 max-w-md text-sm leading-6 text-muted-foreground">
                   {confirmationQueued ? copy.successText : copy.successFallback}
                 </p>
@@ -321,19 +359,21 @@ export default function ContactPage() {
                   </div>
                 )}
 
-                <div className="space-y-2">
-                  <label htmlFor="contact-topic" className="text-sm font-medium text-foreground">{copy.topic}</label>
-                  <Select value={topic} onValueChange={(value) => setTopic(value as Topic)}>
-                    <SelectTrigger id="contact-topic" className="w-full">
-                      <SelectValue placeholder={copy.topicPlaceholder} />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {(Object.keys(copy.topics) as Topic[]).map((key) => (
-                        <SelectItem key={key} value={key}>{copy.topics[key]}</SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
+                {!isQuoteRequest && (
+                  <div className="space-y-2">
+                    <label htmlFor="contact-topic" className="text-sm font-medium text-foreground">{copy.topic}</label>
+                    <Select value={topic} onValueChange={(value) => setTopic(value as Topic)}>
+                      <SelectTrigger id="contact-topic" className="w-full">
+                        <SelectValue placeholder={copy.topicPlaceholder} />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {supportTopics.map((key) => (
+                          <SelectItem key={key} value={key}>{copy.topics[key]}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                )}
 
                 <div className="space-y-2">
                   <div className="flex items-end justify-between gap-4">
@@ -350,7 +390,7 @@ export default function ContactPage() {
                     aria-describedby="contact-description-hint"
                     value={description}
                     onChange={(event) => setDescription(event.target.value)}
-                    placeholder={copy.descriptionPlaceholder}
+                    placeholder={isQuoteRequest ? quote.placeholder : copy.descriptionPlaceholder}
                     maxLength={MAX_MESSAGE_LENGTH}
                     rows={9}
                     className="min-h-48 resize-y"
@@ -364,7 +404,7 @@ export default function ContactPage() {
                 <div className="flex justify-end border-t border-border pt-5">
                   <Button type="submit" disabled={submitting} size="lg">
                     <Send aria-hidden="true" />
-                    {submitting ? copy.submitting : copy.submit}
+                    {submitting ? copy.submitting : (isQuoteRequest ? quote.submit : copy.submit)}
                   </Button>
                 </div>
               </form>

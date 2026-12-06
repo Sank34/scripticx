@@ -3,6 +3,7 @@ import "server-only";
 import { createHash } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
+import { websiteQuoteLabels, websiteQuoteTopic } from "@/lib/contact-topics";
 import { isEmailWorkerConfigured } from "@/lib/mail/workerClient";
 import {
   SCRIPTICX_MAIL_DOMAIN,
@@ -278,6 +279,7 @@ export async function queueContactAdminEmails(input: {
   await Promise.all(
     recipients.map((recipient) => {
       const ro = recipient.locale === "ro";
+      const topic = input.topic === websiteQuoteTopic ? websiteQuoteLabels[ro ? "ro" : "en"] : input.topic;
       return queueEmail(
         {
           recipient: recipient.email,
@@ -288,14 +290,14 @@ export async function queueContactAdminEmails(input: {
           kind: "admin_alert",
           category: "contact",
           subject: ro
-            ? `Mesaj de contact nou: ${input.topic}`
-            : `New contact message: ${input.topic}`,
+            ? `Mesaj de contact nou: ${topic}`
+            : `New contact message: ${topic}`,
           preheader: ro
             ? `${input.name} a trimis un mesaj nou`
             : `${input.name} sent a new message`,
           content: ro
-            ? `Nume: ${input.name}\nEmail: ${input.email}\nSubiect: ${input.topic}\n\n${input.description}`
-            : `Name: ${input.name}\nEmail: ${input.email}\nTopic: ${input.topic}\n\n${input.description}`,
+            ? `Nume: ${input.name}\nEmail: ${input.email}\nSubiect: ${topic}\n\n${input.description}`
+            : `Name: ${input.name}\nEmail: ${input.email}\nTopic: ${topic}\n\n${input.description}`,
           mode: config.default_mode,
           actionLabel: ro ? "Deschide mesajele" : "Open contact inbox",
           actionUrl: "/admin/contact",
@@ -324,6 +326,7 @@ export async function queueContactAcknowledgementEmail(input: {
 
   const ro = input.locale === "ro";
   const reference = input.contactId.slice(0, 8).toUpperCase();
+  const topic = input.topic === websiteQuoteTopic ? websiteQuoteLabels[input.locale] : input.topic;
   const firstName = input.name.trim().split(/\s+/)[0] || null;
 
   await queueEmail(
@@ -345,8 +348,8 @@ export async function queueContactAcknowledgementEmail(input: {
         ? `Solicitarea ${reference} a fost înregistrată.`
         : `Request ${reference} has been registered.`,
       content: ro
-        ? `Salut, ${firstName || input.name}!\n\nMesajul tău despre „${input.topic}” a ajuns la echipa ScripticX. Îți vom răspunde la această adresă de email.\n\nReferință: ${reference}\n\nEchipa ScripticX`
-        : `Hi, ${firstName || input.name}!\n\nYour message about “${input.topic}” reached the ScripticX team. We will reply to this email address.\n\nReference: ${reference}\n\nThe ScripticX team`,
+        ? `Salut, ${firstName || input.name}!\n\nMesajul tău despre „${topic}” a ajuns la echipa ScripticX. Îți vom răspunde la această adresă de email.\n\nReferință: ${reference}\n\nEchipa ScripticX`
+        : `Hi, ${firstName || input.name}!\n\nYour message about “${topic}” reached the ScripticX team. We will reply to this email address.\n\nReference: ${reference}\n\nThe ScripticX team`,
       mode: config.default_mode,
       actionLabel: ro ? "Deschide ScripticX" : "Open ScripticX",
       actionUrl: "/contact",

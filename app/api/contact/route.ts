@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 
 import { createContactSubmittedNotifications } from "@/lib/contact-notifications";
+import { contactTopics } from "@/lib/contact-topics";
 import {
   queueContactAcknowledgementEmail,
   queueContactAdminEmails,
@@ -20,7 +21,7 @@ import {
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
-const TOPICS = new Set(["bug", "feature", "account", "feedback", "other"]);
+const TOPICS = new Set<string>(contactTopics);
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 type ContactReplyRow = {
