@@ -19,7 +19,7 @@ import {
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { useAuth } from "@/hooks/useAuth";
-import { supportTopics, websiteQuoteLabels, websiteQuoteTopic, type ContactTopic } from "@/lib/contact-topics";
+import { inquiryTopicLabels, supportTopics, websiteQuoteLabels, websiteQuoteTopic, type ContactTopic } from "@/lib/contact-topics";
 import { supabase } from "@/lib/supabase";
 
 type Topic = (typeof supportTopics)[number];
@@ -83,6 +83,7 @@ function ContactForm() {
           feedback: "Feedback general",
           other: "Altceva",
           [websiteQuoteTopic]: websiteQuoteLabels.ro,
+          ...inquiryTopicLabels.ro,
         } satisfies Record<ContactTopic, string>,
         description: "Descriere",
         descriptionHint: "Nu include parole, token-uri sau alte date confidențiale.",
@@ -136,6 +137,7 @@ function ContactForm() {
           feedback: "General feedback",
           other: "Something else",
           [websiteQuoteTopic]: websiteQuoteLabels.en,
+          ...inquiryTopicLabels.en,
         } satisfies Record<ContactTopic, string>,
         description: "Description",
         descriptionHint: "Do not include passwords, access tokens, or other confidential data.",

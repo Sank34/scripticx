@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { POST } from "./route";
+import { OPTIONS, POST } from "./route";
 
 vi.mock("server-only", () => ({}));
 
@@ -30,10 +30,10 @@ vi.mock("@/lib/mail/service", () => ({
   queueContactAcknowledgementEmail: mocks.queueAcknowledgement,
 }));
 
-function contactRequest(topic: string) {
+function contactRequest(topic: string, origin?: string) {
   return new Request("https://platform.scripticx.org/api/contact", {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", ...(origin && { Origin: origin }) },
     body: JSON.stringify({
       name: "Test customer",
       email: "customer@example.org",
@@ -73,5 +73,29 @@ describe("contact submission topics", () => {
     } finally {
       consoleError.mockRestore();
     }
+  });
+
+  it("accepts a finance inquiry from the landing site and allows the browser to read the response", async () => {
+    const origin = "https://www.scripticx.org";
+    const preflight = OPTIONS(new Request("https://platform.scripticx.org/api/contact", {
+      method: "OPTIONS",
+      headers: { Origin: origin, "Access-Control-Request-Method": "POST" },
+    }));
+
+    expect(preflight.status).toBe(204);
+    expect(preflight.headers.get("Access-Control-Allow-Origin")).toBe(origin);
+
+    const response = await POST(contactRequest("finance_inquiry", origin));
+    expect(response.status).toBe(201);
+    expect(response.headers.get("Access-Control-Allow-Origin")).toBe(origin);
+    expect(mocks.insert).toHaveBeenCalledWith(expect.objectContaining({ topic: "finance_inquiry" }));
+  });
+
+  it("rejects cross-origin submissions from outside the ScripticX sites", async () => {
+    const response = await POST(contactRequest("technical_inquiry", "https://example.org"));
+
+    expect(response.status).toBe(403);
+    expect(response.headers.has("Access-Control-Allow-Origin")).toBe(false);
+    expect(mocks.insert).not.toHaveBeenCalled();
   });
 });

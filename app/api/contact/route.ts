@@ -23,6 +23,12 @@ export const runtime = "nodejs";
 
 const TOPICS = new Set<string>(contactTopics);
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const landingOrigins = new Set(["https://www.scripticx.org", "https://scripticx.org"]);
+
+if (process.env.NODE_ENV === "development") {
+  landingOrigins.add("http://localhost:3000");
+  landingOrigins.add("http://127.0.0.1:3000");
+}
 
 type ContactReplyRow = {
   id: string;
@@ -81,9 +87,42 @@ export async function GET(request: Request) {
   }
 }
 
+export function OPTIONS(request: Request) {
+  const origin = request.headers.get("origin");
+  if (!origin || !landingOrigins.has(origin)) {
+    return new Response(null, { status: 403, headers: { Vary: "Origin" } });
+  }
+
+  return new Response(null, {
+    status: 204,
+    headers: {
+      "Access-Control-Allow-Origin": origin,
+      "Access-Control-Allow-Methods": "POST",
+      "Access-Control-Allow-Headers": "Content-Type",
+      "Access-Control-Max-Age": "600",
+      Vary: "Origin",
+    },
+  });
+}
+
 export async function POST(request: Request) {
+  const origin = request.headers.get("origin");
+  if (origin && origin !== new URL(request.url).origin && !landingOrigins.has(origin)) {
+    return NextResponse.json({ error: "Unsupported origin" }, { status: 403, headers: { Vary: "Origin" } });
+  }
+
+  const response = await submitContact(request);
+  response.headers.append("Vary", "Origin");
+  if (origin && landingOrigins.has(origin)) {
+    response.headers.set("Access-Control-Allow-Origin", origin);
+  }
+
+  return response;
+}
+
+async function submitContact(request: Request) {
   try {
-    const body = jsonObject(await readJsonBody(request, 8_000));
+    const body = jsonObject(await readJsonBody(request, 36_000));
     const admin = createAdminSupabase();
     const token = getBearerToken(request);
     let userId: string | null = null;

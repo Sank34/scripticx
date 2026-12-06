@@ -2,6 +2,7 @@ import "server-only";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
+import { getContactTopicLabel } from "@/lib/contact-topics";
 import type { EmailRecipient } from "@/lib/mail/types";
 import { stableEventKey } from "@/lib/server/requestSecurity";
 
@@ -23,14 +24,15 @@ export async function createContactSubmittedNotifications(
   const admins = (data || []) as EmailRecipient[];
   const adminRows = admins.map((recipient) => {
     const ro = recipient.locale === "ro";
+    const topic = getContactTopicLabel(input.topic, ro ? "ro" : "en");
     return {
       user_id: recipient.user_id,
       actor_id: input.userId || null,
       type: "contact_message",
       title: ro ? "Mesaj de contact nou" : "New contact message",
       body: ro
-        ? `${input.name} a trimis un mesaj despre ${input.topic}.`
-        : `${input.name} sent a message about ${input.topic}.`,
+        ? `${input.name} a trimis un mesaj despre ${topic}.`
+        : `${input.name} sent a message about ${topic}.`,
       href: "/admin/contact",
       metadata: {
         contactId: input.contactId,

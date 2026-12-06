@@ -3,7 +3,7 @@ import "server-only";
 import { createHash } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { websiteQuoteLabels, websiteQuoteTopic } from "@/lib/contact-topics";
+import { getContactTopicLabel } from "@/lib/contact-topics";
 import { isEmailWorkerConfigured } from "@/lib/mail/workerClient";
 import {
   SCRIPTICX_MAIL_DOMAIN,
@@ -279,7 +279,7 @@ export async function queueContactAdminEmails(input: {
   await Promise.all(
     recipients.map((recipient) => {
       const ro = recipient.locale === "ro";
-      const topic = input.topic === websiteQuoteTopic ? websiteQuoteLabels[ro ? "ro" : "en"] : input.topic;
+      const topic = getContactTopicLabel(input.topic, ro ? "ro" : "en");
       return queueEmail(
         {
           recipient: recipient.email,
@@ -326,7 +326,7 @@ export async function queueContactAcknowledgementEmail(input: {
 
   const ro = input.locale === "ro";
   const reference = input.contactId.slice(0, 8).toUpperCase();
-  const topic = input.topic === websiteQuoteTopic ? websiteQuoteLabels[input.locale] : input.topic;
+  const topic = getContactTopicLabel(input.topic, input.locale);
   const firstName = input.name.trim().split(/\s+/)[0] || null;
 
   await queueEmail(

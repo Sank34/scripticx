@@ -2109,6 +2109,10 @@ export const translations = {
           feedback: "Feedback",
           other: "Other",
           website_quote: "Website quote",
+          general_inquiry: "General enquiry",
+          technical_inquiry: "Technical enquiry",
+          communications_inquiry: "PR and communications",
+          finance_inquiry: "Finance",
         },
         statuses: {
           new: "new",
@@ -4535,6 +4539,10 @@ export const translations = {
           feedback: "Feedback",
           other: "Altele",
           website_quote: "Ofertă pentru site",
+          general_inquiry: "Solicitare generală",
+          technical_inquiry: "Solicitare tehnică",
+          communications_inquiry: "PR și comunicare",
+          finance_inquiry: "Financiar",
         },
         statuses: {
           new: "nou",
