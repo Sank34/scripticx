@@ -1,4 +1,5 @@
 import Image from "next/image";
+import { StorageImage } from "@/components/StorageImage";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Crown, Leaf } from "lucide-react";
 
@@ -32,12 +33,12 @@ function CustomAvatarAsset({
   const offsetY = Math.min(50, Math.max(-50, reward.styleConfig?.assetOffsetY ?? 0));
 
   return (
-    // Admin-managed cosmetic assets are rendered as non-interactive overlays.
-    // eslint-disable-next-line @next/next/no-img-element
-    <img
+    <StorageImage
       aria-hidden
       alt=""
       src={reward.assetUrl}
+      imageWidth={384}
+      sizes="160px"
       className={cn(
         "pointer-events-none absolute max-w-none select-none object-contain",
         className

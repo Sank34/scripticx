@@ -1,5 +1,7 @@
 "use client";
 
+import { StorageImage } from "@/components/StorageImage";
+
 import Link from "next/link";
 import { useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import {
@@ -286,9 +288,7 @@ export default function ClientPost({
                 />
 
                 {post.image_url && (
-                  // User uploads can come from different storage origins.
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
+                  <StorageImage
                     src={post.image_url}
                     alt=""
                     className="max-h-[560px] w-full rounded-xl border border-border object-cover"

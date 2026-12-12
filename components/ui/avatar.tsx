@@ -4,6 +4,7 @@ import * as React from "react"
 import { Avatar as AvatarPrimitive } from "radix-ui"
 
 import { cn } from "@/lib/utils"
+import { publicImageProps } from "@/lib/public-images"
 
 function Avatar({
   className,
@@ -27,8 +28,14 @@ function Avatar({
 
 function AvatarImage({
   className,
+  src,
+  onLoadingStatusChange,
   ...props
 }: React.ComponentProps<typeof AvatarPrimitive.Image>) {
+  const [failedSource, setFailedSource] = React.useState<string>()
+  const image = typeof src === "string" && failedSource !== src
+    ? publicImageProps(src, { width: 256, square: true })
+    : { src, srcSet: undefined }
   return (
     <AvatarPrimitive.Image
       data-slot="avatar-image"
@@ -37,6 +44,13 @@ function AvatarImage({
         className
       )}
       {...props}
+      {...image}
+      sizes={image.srcSet ? (props.sizes || "128px") : props.sizes}
+      decoding="async"
+      onLoadingStatusChange={(status) => {
+        if (status === "error" && typeof src === "string" && image.src !== src) setFailedSource(src)
+        else onLoadingStatusChange?.(status)
+      }}
     />
   )
 }

@@ -4,6 +4,7 @@ import { useId } from "react";
 import { Leaf } from "lucide-react";
 
 import { cn } from "@/lib/utils";
+import { StorageImage } from "@/components/StorageImage";
 import {
   resolveEquippedReward,
   rewardProductToSnapshot,
@@ -142,9 +143,7 @@ export function ProfileBackground({
       )}
 
       {!isLeafCanopy && !isBirthdayConfetti && style.backgroundMode === "image" && resolved.assetUrl && (
-        // Admin-managed background assets are decorative and non-interactive.
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
+        <StorageImage
           alt=""
           src={resolved.assetUrl}
           className="absolute inset-0 size-full object-cover"

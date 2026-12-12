@@ -1,5 +1,7 @@
 "use client";
 
+import { StorageImage } from "@/components/StorageImage";
+
 import { Heart, MessageCircle, Share2, Trash2 } from "lucide-react";
 
 import type { FeedPost } from "@/lib/api";
@@ -114,11 +116,10 @@ export function FeedPostCard({
           />
 
           {post.image_url && (
-            // Feed images are uploaded by users, so plain img avoids extra remote image config.
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
+            <StorageImage
               src={post.image_url}
               alt=""
+              sizes="(min-width: 1024px) 640px, 100vw"
               className="mt-2 max-h-[460px] w-full rounded-xl border border-border object-cover"
             />
           )}

@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { DEFAULT_AVATAR_URL, resolveAvatarUrl } from "@/lib/avatar";
 import type { EquippedRewards } from "@/lib/rewards";
 import { cn } from "@/lib/utils";
+import { StorageImage } from "@/components/StorageImage";
 
 type ProfileImagePreviewProps = {
   alt: string;
@@ -61,8 +62,10 @@ export function ProfileImagePreview({
             Expanded view of {alt}
           </DialogPrimitive.Description>
           <div className="relative aspect-square w-full overflow-hidden rounded-full border border-white/20 bg-white/10 shadow-2xl">
-            <img
+            <StorageImage
               src={resolvedAvatarUrl}
+              imageWidth={1280}
+              sizes="(min-width: 600px) 520px, 88vw"
               alt={alt}
               referrerPolicy="no-referrer"
               className="h-full w-full object-cover"

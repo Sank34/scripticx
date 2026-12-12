@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import { StorageImage } from "@/components/StorageImage";
 import { useId } from "react";
 import { Megaphone } from "lucide-react";
 
@@ -50,8 +51,7 @@ export function AnnouncementDialog({ announcement, pending = false, preview = fa
               {announcement.images.map((image, index) => (
                 <div key={index} className={announcement.images.length === 1 ? "sm:col-span-2" : undefined}>
                   {/* Custom announcements may use uploaded images or external HTTPS URLs. */}
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={image.src.trim()} alt={image.alt} referrerPolicy="no-referrer" className="aspect-video w-full rounded-lg border bg-muted object-contain" />
+                  <StorageImage src={image.src.trim()} alt={image.alt} sizes="(min-width: 640px) 560px, 100vw" referrerPolicy="no-referrer" className="aspect-video w-full rounded-lg border bg-muted object-contain" />
                 </div>
               ))}
             </div>

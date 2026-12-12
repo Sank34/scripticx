@@ -1,5 +1,7 @@
 "use client";
 
+import { StorageImage } from "@/components/StorageImage";
+
 import Link from "next/link";
 
 import { useEffect } from "react";
@@ -510,14 +512,8 @@ function ProfileContent() {
       <div className="overflow-hidden rounded-[var(--sx-radius-panel)] border bg-card/95 shadow-sm supports-[backdrop-filter]:backdrop-blur-sm">
         <div
           className="relative h-44 bg-muted bg-cover bg-center sm:h-52"
-          style={
-            banner
-              ? {
-                  backgroundImage: `url("${banner}")`,
-                }
-              : undefined
-          }
         >
+          {banner && <StorageImage src={banner} alt="" loading="eager" sizes="(min-width: 1152px) 1104px, 100vw" className="absolute inset-0 size-full object-cover" />}
           {banner && (
             <div className="absolute inset-0 bg-transparent transition-colors duration-300 dark:bg-background/55" />
           )}

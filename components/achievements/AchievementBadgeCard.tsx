@@ -1,3 +1,4 @@
+import { StorageImage } from "@/components/StorageImage";
 import {
   Award,
   Brain,
@@ -48,8 +49,7 @@ export function AchievementIcon({
 
   if (iconUrl) {
     // Custom event icons can come from the managed badge-icons bucket or a URL.
-    // eslint-disable-next-line @next/next/no-img-element
-    return <img src={iconUrl} alt="" className={cn("object-contain", className)} />;
+    return <StorageImage src={iconUrl} alt="" imageWidth={256} sizes="128px" className={cn("object-contain", className)} />;
   }
 
   return <Icon aria-hidden className={className} />;

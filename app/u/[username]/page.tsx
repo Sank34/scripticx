@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { StorageImage } from "@/components/StorageImage";
 import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
 import { createServerSupabase } from "@/lib/supabaseServer";
@@ -278,14 +279,8 @@ export default async function PublicProfile({
       <div className="overflow-hidden rounded-[var(--sx-radius-panel)] border bg-card/95 shadow-sm supports-[backdrop-filter]:backdrop-blur-sm">
         <div
           className="relative h-44 bg-muted bg-cover bg-center sm:h-52"
-          style={
-            profile.banner_url
-              ? {
-                  backgroundImage: `url("${profile.banner_url}")`,
-                }
-              : undefined
-          }
         >
+          {profile.banner_url && <StorageImage src={profile.banner_url} alt="" loading="eager" sizes="(min-width: 1024px) 976px, 100vw" className="absolute inset-0 size-full object-cover" />}
           {profile.banner_url && (
             <div className="absolute inset-0 bg-transparent transition-colors duration-300 dark:bg-background/55" />
           )}
@@ -475,7 +470,7 @@ export default async function PublicProfile({
                 </p>
 
                 {p.image_url && (
-                  <img
+                  <StorageImage
                     src={p.image_url}
                     alt={`Imagine din postarea publicată de ${profile.username}`}
                     className="mt-2 rounded max-h-[120px] w-full object-cover"
