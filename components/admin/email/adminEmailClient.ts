@@ -153,6 +153,26 @@ export async function sendEmailCampaign(campaignId: string) {
   );
 }
 
+export async function sendOneOffEmail(input: {
+  recipient: string;
+  subject: string;
+  preheader?: string;
+  content: string;
+  mode: EmailContentMode;
+  locale: "en" | "ro";
+  actionLabel?: string | null;
+  actionUrl?: string | null;
+  senderName?: string;
+  senderLocalPart?: string;
+  replyTo?: string | null;
+}) {
+  const { recipient, ...rest } = input;
+  return request<{ queued: number; sent: true }>("/api/admin/email/send", {
+    method: "POST",
+    body: JSON.stringify({ ...rest, recipients: [recipient] }),
+  });
+}
+
 export async function scheduleEmailCampaign(campaignId: string, scheduleAt: string) {
   const result = await request<{ campaign: EmailCampaign }>(
     `/api/admin/email/campaigns/${encodeURIComponent(campaignId)}/schedule`,

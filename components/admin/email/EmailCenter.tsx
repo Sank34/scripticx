@@ -50,6 +50,7 @@ import {
   scheduleEmailCampaign,
   sendEmailCampaign,
   sendEmailCampaignTest,
+  sendOneOffEmail,
   updateEmailCampaign,
   updateEmailConfig,
   type EmailAudience,
@@ -63,8 +64,9 @@ import {
 type Draft = {
   actionLabel: string;
   actionUrl: string;
-  audienceType: "subscribers" | "segment" | "users";
+  audienceType: "subscribers" | "segment" | "users" | "email";
   content: string;
+  directEmail: string;
   mode: EmailContentMode;
   name: string;
   preheader: string;
@@ -115,6 +117,7 @@ function newDraft(locale: "en" | "ro", config: EmailConfig): Draft {
     actionUrl: "",
     audienceType: "subscribers",
     content: defaultContent(locale),
+    directEmail: "",
     mode: config.defaultMode,
     name: "",
     preheader: "",
@@ -133,6 +136,7 @@ function draftFromCampaign(campaign: EmailCampaign): Draft {
     actionUrl: campaign.actionUrl || "",
     audienceType: campaign.audience.type,
     content: campaign.content,
+    directEmail: "",
     mode: campaign.mode,
     name: campaign.name,
     preheader: campaign.preheader || "",
@@ -310,6 +314,7 @@ export function EmailCenter() {
   const selectedCampaign = campaigns.find((campaign) => campaign.id === selectedId) || null;
   const isEditable = !selectedCampaign || ["draft", "scheduled"].includes(selectedCampaign.status);
   const isDirty = !selectedId || JSON.stringify(draft) !== savedSnapshot;
+  const isDirect = draft.audienceType === "email";
 
   useEffect(() => {
     if (!configQuery.data) return;
@@ -322,6 +327,12 @@ export function EmailCenter() {
   }, [configQuery.data, locale, savedSnapshot, selectedId]);
 
   const audienceDescription = useMemo(() => {
+    if (draft.audienceType === "email") {
+      return t("admin.emailCenter.compose.audience.emailHint").replace(
+        "{email}",
+        draft.directEmail.trim() || t("admin.emailCenter.compose.audience.emailPlaceholder")
+      );
+    }
     if (draft.audienceType === "segment") {
       return t("admin.emailCenter.compose.audience.segmentHint").replace(
         "{segment}",
@@ -342,7 +353,16 @@ export function EmailCenter() {
   }
 
   function validateDraft() {
-    if (!draft.name.trim() || !draft.subject.trim() || !draft.content.trim()) {
+    if (isDirect) {
+      if (!EMAIL_PATTERN.test(draft.directEmail.trim())) {
+        toast.error(t("admin.emailCenter.toast.emailInvalid"));
+        return false;
+      }
+      if (!draft.subject.trim() || !draft.content.trim()) {
+        toast.error(t("admin.emailCenter.toast.directRequired"));
+        return false;
+      }
+    } else if (!draft.name.trim() || !draft.subject.trim() || !draft.content.trim()) {
       toast.error(t("admin.emailCenter.toast.required"));
       return false;
     }
@@ -446,7 +466,36 @@ export function EmailCenter() {
     }
   }
 
+  async function sendDirect() {
+    if (!validateDraft()) return;
+    const recipient = draft.directEmail.trim();
+    setPendingAction("send");
+    try {
+      await sendOneOffEmail({
+        recipient,
+        subject: draft.subject.trim(),
+        preheader: draft.preheader.trim() || undefined,
+        content: draft.content,
+        mode: draft.mode,
+        locale,
+        actionLabel: draft.actionLabel.trim() || null,
+        actionUrl: draft.actionUrl.trim() || null,
+        senderName: draft.senderName.trim(),
+        senderLocalPart: draft.senderLocalPart.trim(),
+        replyTo: draft.replyTo.trim() || null,
+      });
+      setSendOpen(false);
+      toast.success(t("admin.emailCenter.toast.directSent").replace("{email}", recipient));
+      await queryClient.invalidateQueries({ queryKey: ["admin", "email", "history"] });
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : t("admin.emailCenter.toast.failed"));
+    } finally {
+      setPendingAction(null);
+    }
+  }
+
   async function sendNow() {
+    if (isDirect) return sendDirect();
     const campaign = await ensureSavedCampaign();
     if (!campaign) return;
     setPendingAction("send");
@@ -604,15 +653,15 @@ export function EmailCenter() {
                 </span>
               </div>
               <div className="flex flex-wrap items-center gap-2">
-                <Button variant="outline" size="sm" onClick={() => setTestOpen(true)} disabled={!!pendingAction || !isEditable || !config.providerConfigured}>
+                <Button variant="outline" size="sm" onClick={() => setTestOpen(true)} disabled={!!pendingAction || !isEditable || isDirect || !config.providerConfigured}>
                   <MailCheck className="size-4" />
                   {t("admin.emailCenter.actions.test")}
                 </Button>
-                <Button variant="outline" size="sm" onClick={() => setScheduleOpen(true)} disabled={!!pendingAction || !isEditable || !config.providerConfigured}>
+                <Button variant="outline" size="sm" onClick={() => setScheduleOpen(true)} disabled={!!pendingAction || !isEditable || isDirect || !config.providerConfigured}>
                   <CalendarClock className="size-4" />
                   {t("admin.emailCenter.actions.schedule")}
                 </Button>
-                <Button variant="outline" size="sm" onClick={() => void persistDraft()} disabled={!!pendingAction || !isDirty || !isEditable}>
+                <Button variant="outline" size="sm" onClick={() => void persistDraft()} disabled={!!pendingAction || !isDirty || !isEditable || isDirect}>
                   {pendingAction === "save" ? <LoaderCircle className="size-4 animate-spin" /> : <Save className="size-4" />}
                   {t("admin.emailCenter.actions.saveDraft")}
                 </Button>
@@ -677,6 +726,7 @@ export function EmailCenter() {
                       <SelectItem value="subscribers">{t("admin.emailCenter.compose.audience.subscribers")}</SelectItem>
                       <SelectItem value="segment">{t("admin.emailCenter.compose.audience.segment")}</SelectItem>
                       <SelectItem value="users">{t("admin.emailCenter.compose.audience.users")}</SelectItem>
+                      <SelectItem value="email">{t("admin.emailCenter.compose.audience.email")}</SelectItem>
                     </SelectContent>
                   </Select>
                   {draft.audienceType === "segment" && (
@@ -691,6 +741,9 @@ export function EmailCenter() {
                   )}
                   {draft.audienceType === "users" && (
                     <Textarea value={draft.userIds} onChange={(event) => updateDraft("userIds", event.target.value)} placeholder={t("admin.emailCenter.compose.audience.usersPlaceholder")} className="min-h-24 font-mono text-xs" disabled={!isEditable} />
+                  )}
+                  {draft.audienceType === "email" && (
+                    <Input type="email" value={draft.directEmail} onChange={(event) => updateDraft("directEmail", event.target.value)} placeholder={t("admin.emailCenter.compose.audience.emailPlaceholder")} aria-label={t("admin.emailCenter.compose.audience.email")} disabled={!isEditable} />
                   )}
                   <p className="flex items-start gap-1.5 text-xs text-muted-foreground">
                     <Users className="mt-0.5 size-3.5 shrink-0" />
@@ -933,7 +986,7 @@ export function EmailCenter() {
 
       <AlertDialog open={sendOpen} onOpenChange={setSendOpen}>
         <AlertDialogContent>
-          <AlertDialogHeader><AlertDialogTitle>{t("admin.emailCenter.send.title")}</AlertDialogTitle><AlertDialogDescription>{t("admin.emailCenter.send.description")}</AlertDialogDescription></AlertDialogHeader>
+          <AlertDialogHeader><AlertDialogTitle>{t(isDirect ? "admin.emailCenter.send.directTitle" : "admin.emailCenter.send.title")}</AlertDialogTitle><AlertDialogDescription>{t(isDirect ? "admin.emailCenter.send.directDescription" : "admin.emailCenter.send.description")}</AlertDialogDescription></AlertDialogHeader>
           <div className="rounded-xl border bg-muted/30 p-3 text-sm"><p className="font-medium">{draft.subject || t("admin.emailCenter.send.noSubject")}</p><p className="mt-1 text-xs text-muted-foreground">{audienceDescription}</p></div>
           <AlertDialogFooter><AlertDialogCancel>{t("admin.emailCenter.actions.cancel")}</AlertDialogCancel><AlertDialogAction onClick={(event) => { event.preventDefault(); void sendNow(); }} disabled={pendingAction === "send"}>{pendingAction === "send" ? <LoaderCircle className="size-4 animate-spin" /> : <Send className="size-4" />}{t("admin.emailCenter.actions.confirmSend")}</AlertDialogAction></AlertDialogFooter>
         </AlertDialogContent>
